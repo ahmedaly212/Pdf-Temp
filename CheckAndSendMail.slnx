@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CheckAndSendMail/CheckAndSendMail.csproj" />
+  <Project Path="DataAccessLayer/DataAccessLayer.csproj" />
+</Solution>
