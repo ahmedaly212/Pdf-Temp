@@ -28,7 +28,7 @@ namespace CheckAndSendMail.Document
 
                 page.Header().Element(ComposeHeader);
                 page.Content().Element(ComposeContent);
-                page.Footer().AlignCenter().Text("MD Bank – Account Statement");
+                page.Footer().Element(ComposeFooter);
             });
         }
 
@@ -36,34 +36,39 @@ namespace CheckAndSendMail.Document
 
         void ComposeHeader(IContainer container)
         {
-            container.Column(col =>
-            {
-                col.Item().Row(row =>
+            container
+                //.Background(Colors.Blue.Lighten5)
+                .Padding(15)
+                .Column(col =>
                 {
-                    row.ConstantItem(120).AlignMiddle().Element(e =>
+                    col.Item().Row(row =>
                     {
-                        var logo = TryLoadLogoBytes();
-                        if (logo != null)
-                            e.Image(logo);
-                        else
-                            e.Image(Placeholders.Image(120, 60));
-                    });
+                        row.ConstantItem(120).Element(e =>
+                        {
+                            var logo = TryLoadLogoBytes();
+                            if (logo != null)
+                                e.Image(logo);
+                        });
 
-                    row.RelativeItem().AlignMiddle().Text("MD BANK")
-                        .FontSize(20)
-                        .Bold()
-                        .FontColor(Colors.Blue.Darken2);
+                        row.RelativeItem();
 
-                    row.ConstantItem(220).AlignMiddle().Column(c =>
-                    {
-                        c.Item().AlignRight().Text("ACCOUNT STATEMENT").Bold();
-                        c.Item().AlignRight().Text($"Period: {_statement.PeriodFrom:d} - {_statement.PeriodTo:d}");
-                        c.Item().AlignRight().Text($"Account: {_statement.AccountNumber}");
+                        row.ConstantItem(220).Column(c =>
+                        {
+                            c.Item().AlignRight()
+                                .Text("كشف حساب إلكتروني")
+                                .FontSize(18)
+                                .Bold();
+                                //.FontColor(Colors.LightGreen.Medium);
+
+                            c.Item().AlignRight()
+                                .Text($"المده: {_statement.PeriodFrom:d} - {_statement.PeriodTo:d}");
+
+                            c.Item().AlignRight()
+                                .Text($"رقم الحساب: {_statement.AccountNumber}")
+                                .Bold();
+                        });
                     });
                 });
-
-                col.Item().PaddingTop(10).LineHorizontal(1).LineColor(Colors.Grey.Lighten2);
-            });
         }
 
         byte[] TryLoadLogoBytes()
@@ -88,20 +93,28 @@ namespace CheckAndSendMail.Document
             {
                 col.Spacing(20);
 
-                // Customer Info
-                col.Item().Text(_statement.CustomerName).Bold().FontSize(12);
-                col.Item().Text(_statement.Address);
+                // Customer Info Card
+                col.Item()
+                    .Border(1)
+                    .BorderColor(Colors.Grey.Lighten2)
+                    .Padding(10)
+                    .Background(Colors.Grey.Lighten5)
+                    .Column(c =>
+                    {
+                        c.Item().Text(_statement.CustomerName).Bold().FontSize(12);
+                        c.Item().Text(_statement.Address);
+                    });
 
-                // Summary Title
-                col.Item().PaddingTop(10).Text("Account Summary")
+                // Summary
+                col.Item().Text("Account Summary")
                     .FontSize(13)
                     .Bold()
                     .FontColor(Colors.Blue.Darken2);
 
-                ComposeSummaryTable(col.Item());
+                ComposeSummaryBoxes(col.Item());
 
-                // Transactions Title
-                col.Item().PaddingTop(15).Text("Transaction Details")
+                // Transactions
+                col.Item().PaddingTop(10).AlignRight().Text("تفاصيل التحويلات")
                     .FontSize(13)
                     .Bold()
                     .FontColor(Colors.Blue.Darken2);
@@ -112,29 +125,38 @@ namespace CheckAndSendMail.Document
 
         #endregion
 
-        #region Summary Table
+        #region Summary Boxes
 
-        void ComposeSummaryTable(IContainer container)
+        void ComposeSummaryBoxes(IContainer container)
         {
-            container.Table(table =>
+            container.Row(row =>
             {
-                table.ColumnsDefinition(c =>
-                {
-                    c.RelativeColumn();
-                    c.ConstantColumn(140);
-                });
-
-                SummaryRow(table, "Opening Balance", _statement.OpeningBalance);
-                SummaryRow(table, "Total Deposits", _statement.TotalDeposits);
-                SummaryRow(table, "Total Withdrawals", _statement.TotalWithdrawals);
-                SummaryRow(table, "Closing Balance", _statement.ClosingBalance, true);
+                SummaryBox(row, "Opening Balance", _statement.OpeningBalance, Colors.Blue.Darken2);
+                SummaryBox(row, "Deposits", _statement.TotalDeposits, Colors.Green.Darken2);
+                SummaryBox(row, "Withdrawals", _statement.TotalWithdrawals, Colors.Red.Darken2);
+                SummaryBox(row, "Closing Balance", _statement.ClosingBalance, Colors.Black, false);
             });
         }
 
-        void SummaryRow(TableDescriptor table, string label, decimal value, bool bold = false)
+        void SummaryBox(RowDescriptor row, string title, decimal value, string color, bool highlight = false)
         {
-            BodyCell(table.Cell(), label, bold: bold);
-            BodyCell(table.Cell(), value.ToString("C"), alignRight: true, bold: bold);
+            row.RelativeItem()
+                .Padding(5)
+                .Border(1)
+                .BorderColor(Colors.Grey.Lighten2)
+                .Background(highlight ? Colors.Blue.Lighten5 : Colors.White)
+                .Padding(10)
+                .Column(c =>
+                {
+                    c.Item().Text(title)
+                        .FontSize(9)
+                        .FontColor(Colors.Grey.Darken1);
+
+                    c.Item().Text(value.ToString("C"))
+                        .Bold()
+                        .FontSize(12)
+                        .FontColor(color);
+                });
         }
 
         #endregion
@@ -154,7 +176,6 @@ namespace CheckAndSendMail.Document
                     c.ConstantColumn(90);
                 });
 
-                // Header
                 table.Header(h =>
                 {
                     HeaderCell(h.Cell(), "Date");
@@ -178,14 +199,50 @@ namespace CheckAndSendMail.Document
                         BodyCell(c, t.Description));
 
                     table.Cell().Background(bg).Element(c =>
-                        BodyCell(c, t.Withdrawal?.ToString("C") ?? "", true));
+                        BodyCell(c,
+                            t.Withdrawal?.ToString("C") ?? "",
+                            true,
+                            false,
+                            Colors.Red.Darken1));
 
                     table.Cell().Background(bg).Element(c =>
-                        BodyCell(c, t.Deposite?.ToString("C") ?? "", true));
+                        BodyCell(c,
+                            t.Deposite?.ToString("C") ?? "",
+                            true,
+                            false,
+                            Colors.Green.Darken1));
 
                     table.Cell().Background(bg).Element(c =>
-                        BodyCell(c, t.Balance?.ToString("C") ?? "", true));
+                        BodyCell(c,
+                            t.Balance?.ToString("C") ?? "",
+                            true,
+                            true));
                 }
+            });
+        }
+
+        #endregion
+
+        #region Footer
+
+        void ComposeFooter(IContainer container)
+        {
+            container.PaddingTop(10).Row(row =>
+            {
+                row.RelativeItem()
+                    .Text("This statement is system-generated and does not require a signature.")
+                    .FontSize(8)
+                    .FontColor(Colors.Grey.Darken1);
+
+                row.ConstantItem(100)
+                    .AlignRight()
+                    .Text(x =>
+                    {
+                        x.Span("Page ");
+                        x.CurrentPageNumber();
+                        x.Span(" / ");
+                        x.TotalPages();
+                    });
             });
         }
 
@@ -197,9 +254,9 @@ namespace CheckAndSendMail.Document
         {
             container
                 .Background(Colors.Grey.Lighten3)
-                .PaddingVertical(6)
-                .PaddingHorizontal(5)
-                .BorderBottom(1)
+                .PaddingVertical(7)
+                .PaddingHorizontal(6)
+                //.BorderBottom(1)
                 .BorderColor(Colors.Grey.Lighten1)
                 .Element(e =>
                 {
@@ -210,29 +267,28 @@ namespace CheckAndSendMail.Document
                 });
         }
 
-
-        void BodyCell(IContainer container, string text, bool alignRight = false, bool bold = false)
+        void BodyCell(
+            IContainer container,
+            string text,
+            bool alignRight = false,
+            bool bold = false,
+            string color = null)
         {
             container
                 .PaddingVertical(6)
-                .PaddingHorizontal(5)
-                .BorderBottom(1)
+                .PaddingHorizontal(6)
+                //.BorderBottom(1)
                 .BorderColor(Colors.Grey.Lighten2)
                 .Element(e =>
                 {
-                    if (alignRight)
-                    {
-                        var t = e.AlignRight().Text(text);
-                        if (bold) t.Bold();
-                    }
-                    else
-                    {
-                        var t = e.Text(text);
-                        if (bold) t.Bold();
-                    }
+                    var t = alignRight
+                        ? e.AlignRight().Text(text)
+                        : e.Text(text);
+
+                    if (bold) t.Bold();
+                    if (color != null) t.FontColor(color);
                 });
         }
-
 
         #endregion
     }
