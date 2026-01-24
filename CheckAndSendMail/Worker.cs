@@ -37,7 +37,7 @@ namespace CheckAndSendMail
                     var pdfBytes = _pdfService.CreatePdf(statement);
 
                     // save to output file
-                    var outputDir = @"d:\Project\TestMail\Output";
+                    var outputDir = @"D:\Project\TestMail\CheckAndSendMail\CheckAndSendMail\OutputStatement";
                     if (!Directory.Exists(outputDir))
                     {
                         Directory.CreateDirectory(outputDir);
@@ -48,7 +48,7 @@ namespace CheckAndSendMail
                     _logger.LogInformation("Generated statement at {Path}", path);
 
                     // check new mail as before
-                    await _emailService.CheckNewMail("Test Mail from ahmed aly");
+                    //await _emailService.CheckNewMail("Test Mail from ahmed aly");
 
                     if (_logger.IsEnabled(LogLevel.Information))
                     {
